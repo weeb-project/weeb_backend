@@ -85,6 +85,11 @@ BREVO_API_KEY=
 BREVO_SENDER_EMAIL=
 BREVO_SENDER_NAME=Weeb
 BREVO_API_TIMEOUT=10
+
+# Monitoring Sentry. Laisser le DSN vide pour désactiver l'envoi en local.
+SENTRY_DSN=
+SENTRY_ENVIRONMENT=local
+SENTRY_TRACES_SAMPLE_RATE=0.0
 ```
 
 `DB_SSLMODE=require` impose une connexion PostgreSQL chiffrée pour Supabase.
@@ -101,3 +106,9 @@ jamais être enregistrée dans `.env.example`, la documentation ou Git.
 `SUPPORT_EMAIL` est affiché dans les emails de sécurité lorsque l'utilisateur
 n'est pas à l'origine d'un changement sensible du profil. Par défaut, l'adresse
 utilisée est `projet.ggs@gmail.com`.
+
+Chaque service Render utilise son propre `SENTRY_DSN` et son propre
+`SENTRY_ENVIRONMENT` (`staging` ou `production`). Aucun DSN ne doit être codé en
+dur dans `settings.py`. `SENTRY_TRACES_SAMPLE_RATE` accepte une valeur comprise
+entre `0.0` et `1.0` ; `0.0` désactive l'échantillonnage des transactions sans
+désactiver la remontée des exceptions.

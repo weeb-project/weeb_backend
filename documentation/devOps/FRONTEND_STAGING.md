@@ -8,7 +8,10 @@ https://weeb-backend-staging.onrender.com
 
 ## Fonctionnement du staging
 
-Le service `weeb-backend-staging` sur Render est connecté à la branche `dev` du dépôt backend. Render redéploie automatiquement le backend après chaque nouveau commit fusionné dans `dev`.
+Le service `weeb-backend-staging` sur Render utilise l'image Docker
+`projetggs/weeb-backend:staging`. Après chaque commit fusionné dans `dev`, GitHub
+Actions construit et teste l'image, la publie dans Docker Hub puis appelle le
+Deploy Hook Render.
 
 Le cycle de travail du backend est donc :
 
@@ -20,8 +23,9 @@ Une modification présente uniquement sur une branche de travail n'est pas encor
 disponible sur le staging. Après une fusion, vérifier le statut du déploiement
 dans Render avant de tester la fonctionnalité depuis un frontend.
 
-La branche `main` n'est pas utilisée par ce service. Elle alimente séparément le
-service `weeb-backend-production`, connecté à la base Supabase de production.
+La branche `main` n'est pas utilisée par ce service. Son pipeline alimente
+séparément le service `weeb-backend-production` avec l'image Docker
+`projetggs/weeb-backend:production`, connectée à la base Supabase de production.
 Consulter la page [Environnements staging et production](ENVIRONMENTS.md) avant
 de basculer un frontend d'un backend vers l'autre.
 

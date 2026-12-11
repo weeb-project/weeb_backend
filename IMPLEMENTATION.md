@@ -30,6 +30,7 @@ MkDocs publiée sur
 - [Pipeline Docker, CI et CD](documentation/devOps/PIPELINE_CICD.md)
 - [Documentation MkDocs et GitHub Pages](documentation/devOps/MKDOCS.md)
 - [Keepalive Supabase](documentation/devOps/SUPABASE_KEEPALIVE.md)
+- [Monitoring et alertes](documentation/devOps/MONITORING.md)
 
 ## Backend et sécurité
 
@@ -88,7 +89,7 @@ injectée au moment du build Vite.
 ## Disponibilité et keepalive
 
 La route publique `GET /health/` retourne `{"status": "ok"}`. Elle permet à
-Render, Docker, au futur pipeline de déploiement et aux outils de monitoring de
+Render, Docker, au pipeline de déploiement et aux outils de monitoring de
 vérifier que Gunicorn et Django répondent, sans utiliser une route métier
 protégée. Ce contrôle léger ne vérifie pas directement la disponibilité de
 PostgreSQL.
@@ -120,8 +121,8 @@ L'image se construit et le conteneur atteint l'état `healthy` localement. GitHu
 Actions publie l'image validée dans `projetggs/weeb-backend` et Render staging
 utilise désormais le tag `staging` de ce registre. Les migrations, la collecte
 des fichiers statiques, Gunicorn, `/health/` et les principaux parcours
-fonctionnels ont été validés. La production utilise encore le runtime Python et
-sera migrée séparément.
+fonctionnels ont été validés. Render production utilise de la même manière
+l'image validée portant le tag `production`.
 
 ## Vérifications déjà réalisées
 
@@ -145,24 +146,23 @@ cette image les contrôles Django, la vérification des migrations et les tests.
 Une base PostgreSQL temporaire est créée par GitHub Actions puis détruite à la
 fin du job. Les tests ne se connectent jamais à Supabase.
 
-La CI est déclenchée à chaque push et sur les Pull Requests vers `dev` ou
-`main`. Elle a été validée sur GitHub avec succès pour les événements `push` et
-`pull_request` avant la fusion dans `dev`. Le runtime Docker du staging est
-maintenant validé ; le déploiement continu reste à conditionner à la réussite de
-la CI. Après les tests, les pushes sur `dev` et `main` publient la même image
-dans `projetggs/weeb-backend`, avec un tag par SHA et un tag d'environnement.
-Après la publication du staging, le workflow appelle son Deploy Hook Render.
-Cette dernière étape doit être validée sur le prochain push dans `dev`.
+La CI est déclenchée sur les pushes dans `dev` et `main`, ainsi que sur les Pull
+Requests qui ciblent l'une de ces deux branches. Après les tests, les pushes sur
+`dev` et `main` publient la même image dans `projetggs/weeb-backend`, avec un tag
+par SHA et un tag d'environnement. Le workflow appelle ensuite le Deploy Hook
+Render du staging ou de la production. La publication et le déploiement restent
+donc conditionnés par la réussite de la construction et des tests.
 
 ## Travaux restants
 
-Les prochaines étapes sont réalisées dans cet ordre :
+Les principaux travaux restants sont :
 
 1. compléter les tests automatisés Django et ajouter la mesure de couverture ;
-2. mettre en place le CD staging, conditionné par la réussite de la CI, avec un
-   contrôle de santé après le déploiement ;
-3. reproduire et valider le runtime Docker et le CD sur la production ;
-4. mettre en place le monitoring séparé du staging et de la production, avec
-   collecte des erreurs, contrôle d'uptime et alertes ;
-5. documenter les indicateurs de qualité, l'utilisation des ressources et
+2. contrôler automatiquement `/health/` après chaque déploiement Render ;
+3. rendre la CI obligatoire avec des règles de protection sur `dev` et `main` ;
+4. tester et documenter un rollback Render vers un tag Docker SHA connu ;
+5. fusionner dans `dev` le nettoyage final de l'intégration Sentry, notamment la
+   suppression de la route temporaire `/sentry-debug/` et de toute configuration
+   codée en dur ;
+6. documenter les indicateurs de qualité, l'utilisation des ressources et
    l'impact énergétique de l'architecture.
