@@ -51,6 +51,7 @@ des branches frontend `dev` utilisent le backend staging.
 - [Comprendre la conteneurisation Docker](devOps/DOCKER.md)
 - [Comprendre l'intégration continue](devOps/CI.md)
 - [Comprendre le pipeline Docker et CI/CD](devOps/PIPELINE_CICD.md)
+- [Comprendre le monitoring et les alertes](devOps/MONITORING.md)
 
 ## Mise à jour de la documentation
 

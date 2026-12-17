@@ -11,18 +11,33 @@ Installer les dépendances :
 pip install -r requirements.txt
 ```
 
-La dépendance ajoutée est :
+Les dépendances utilisées sont :
 
 ```text
 pyotp==2.9.0
+cryptography==51.0.1
 ```
 
 ## Champs utilisateur
 
 ```text
-totp_secret
+totp_secret_ciphertext
+totp_secret_nonce
+totp_secret_key_version
 is_two_factor_enabled
 ```
+
+Le secret n'est jamais stocké en clair. Il est chiffré côté application avec
+AES-256-GCM. Le tag d'authentification est inclus dans
+`totp_secret_ciphertext`, le nonce aléatoire est stocké séparément et la
+version permet de sélectionner la bonne clé du trousseau. L'identifiant public
+de l'utilisateur est également authentifié afin d'empêcher de déplacer un
+ciphertext d'un compte à un autre.
+
+La migration `0005_encrypt_totp_secrets` chiffre les secrets existants avant
+de supprimer l'ancien champ en clair. Le trousseau contenant la version active
+doit donc être configuré avant d'exécuter cette migration sur une base qui
+contient déjà des secrets TOTP.
 
 Le serializer utilisateur expose :
 
