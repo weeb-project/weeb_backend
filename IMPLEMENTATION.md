@@ -31,6 +31,7 @@ MkDocs publiée sur
 - [Monitoring et alertes](documentation/devOps/MONITORING.md)
 - [Documentation MkDocs et GitHub Pages](documentation/devOps/MKDOCS.md)
 - [Keepalive Supabase](documentation/devOps/SUPABASE_KEEPALIVE.md)
+- [Monitoring et alertes](documentation/devOps/MONITORING.md)
 
 ## Backend et sécurité
 
@@ -89,7 +90,7 @@ injectée au moment du build Vite.
 ## Disponibilité et keepalive
 
 La route publique `GET /health/` retourne `{"status": "ok"}`. Elle permet à
-Render, Docker, au futur pipeline de déploiement et aux outils de monitoring de
+Render, Docker, au pipeline de déploiement et aux outils de monitoring de
 vérifier que Gunicorn et Django répondent, sans utiliser une route métier
 protégée. Ce contrôle léger ne vérifie pas directement la disponibilité de
 PostgreSQL.
@@ -118,10 +119,11 @@ La conteneurisation locale du backend est validée avec :
 - un healthcheck Docker utilisant `/health/`.
 
 L'image se construit et le conteneur atteint l'état `healthy` localement. GitHub
-Actions publie l'image validée dans `projetggs/weeb-backend`. Render staging
-utilise le tag `staging` et Render production le tag `production`. Les
-migrations, la collecte des fichiers statiques, Gunicorn, `/health/` et les
-principaux parcours fonctionnels ont été validés.
+Actions publie l'image validée dans `projetggs/weeb-backend` et Render staging
+utilise désormais le tag `staging` de ce registre. Les migrations, la collecte
+des fichiers statiques, Gunicorn, `/health/` et les principaux parcours
+fonctionnels ont été validés. Render production utilise de la même manière
+l'image validée portant le tag `production`.
 
 ## Vérifications déjà réalisées
 
@@ -145,32 +147,23 @@ cette image les contrôles Django, la vérification des migrations et les tests.
 Une base PostgreSQL temporaire est créée par GitHub Actions puis détruite à la
 fin du job. Les tests ne se connectent jamais à Supabase.
 
-La CI est déclenchée sur les Pull Requests vers `dev` ou `main`, ainsi que sur
-les pushes dans ces deux branches. Après les tests, les pushes sur `dev` et
-`main` publient l'image validée dans `projetggs/weeb-backend`, avec un tag par
-SHA et un tag d'environnement. Le workflow appelle ensuite le Deploy Hook
-Render correspondant. Le pipeline Docker de staging et de production est donc
-automatisé après chaque fusion réussie.
-
-## Monitoring
-
-Sentry collecte séparément les exceptions Django du staging et de la
-production, sans collecte automatique des données personnelles. Render envoie
-les notifications d'échec de déploiement et `/health/` fournit une sonde HTTP
-légère. Un monitor HTTP configuré directement dans Sentry surveille la route
-`/health/` de production et envoie ses alertes à `projet.ggs@gmail.com`. Chaque
-membre accède à Sentry avec son compte personnel, sans partager ses
-identifiants. Aucun monitor permanent n'est activé sur le staging afin de
-limiter les alertes et les requêtes inutiles.
+La CI est déclenchée sur les pushes dans `dev` et `main`, ainsi que sur les Pull
+Requests qui ciblent l'une de ces deux branches. Après les tests, les pushes sur
+`dev` et `main` publient la même image dans `projetggs/weeb-backend`, avec un tag
+par SHA et un tag d'environnement. Le workflow appelle ensuite le Deploy Hook
+Render du staging ou de la production. La publication et le déploiement restent
+donc conditionnés par la réussite de la construction et des tests.
 
 ## Travaux restants
 
-Les prochaines étapes sont réalisées dans cet ordre :
+Les principaux travaux restants sont :
 
 1. compléter les tests automatisés Django et ajouter la mesure de couverture ;
-2. ajouter un contrôle de santé automatique après chaque déploiement ;
-3. rendre les contrôles CI obligatoires dans les règles de protection de
-   `dev` et `main` ;
-4. tester et documenter un rollback vers un tag Docker SHA validé ;
-5. documenter les indicateurs de qualité, l'utilisation des ressources et
+2. contrôler automatiquement `/health/` après chaque déploiement Render ;
+3. rendre la CI obligatoire avec des règles de protection sur `dev` et `main` ;
+4. tester et documenter un rollback Render vers un tag Docker SHA connu ;
+5. fusionner dans `dev` le nettoyage final de l'intégration Sentry, notamment la
+   suppression de la route temporaire `/sentry-debug/` et de toute configuration
+   codée en dur ;
+6. documenter les indicateurs de qualité, l'utilisation des ressources et
    l'impact énergétique de l'architecture.

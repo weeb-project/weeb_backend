@@ -84,11 +84,12 @@ exécute les tests sur les Pull Requests. Après une fusion :
 
 ```text
 dev  → image Docker :staging    → Docker Hub → Render staging
-main → image Docker :production → Docker Hub → Render production (à finaliser)
+main → image Docker :production → Docker Hub → Render production
 ```
 
-Le pipeline staging est opérationnel. L'automatisation du déploiement Docker
-de production reste à finaliser et à valider avant sa mise en service.
+Les pipelines staging et production sont opérationnels. Chaque image validée
+est publiée avec le SHA du commit et un tag d'environnement, puis le Deploy
+Hook Render correspondant est appelé.
 
 Les secrets GitHub, Render, Supabase et Brevo ne doivent jamais être ajoutés au
 dépôt.

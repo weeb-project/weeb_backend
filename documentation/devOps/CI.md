@@ -1,9 +1,9 @@
 # Intégration continue du backend
 
-Le workflow `.github/workflows/ci.yml` vérifie automatiquement le backend à
-chaque push et à chaque Pull Request vers `dev` ou `main`. Il publie les images
-validées après une fusion dans `dev` ou `main`. Après la publication du staging,
-il appelle le Deploy Hook Render afin de télécharger la nouvelle image.
+Le workflow `.github/workflows/ci.yml` vérifie automatiquement le backend lors
+des pushes dans `dev` et `main`, ainsi que sur les Pull Requests qui ciblent ces
+branches. Il publie les images validées après une fusion dans `dev` ou `main`,
+puis appelle le Deploy Hook Render de l'environnement correspondant.
 
 ## Enchaînement
 
@@ -21,9 +21,9 @@ Vérification des migrations
 Tests Django dans l'image
 ```
 
-Une étape en échec arrête le job et rend la CI rouge. Le futur déploiement
-dépendra de ce résultat afin qu'une version invalide ne puisse pas être mise en
-ligne.
+Une étape en échec arrête le job et rend la CI rouge. La publication et le
+déploiement dépendent de ce résultat afin qu'une version invalide ne puisse pas
+être mise en ligne.
 
 Après la réussite de tous les contrôles, un push sur `dev` ou `main` publie
 exactement l'image testée dans le dépôt Docker Hub
@@ -65,8 +65,10 @@ environnement Python que celui destiné au déploiement.
 
 ## Déclenchement
 
-- chaque push déclenche la CI, quelle que soit la branche ;
-- chaque Pull Request vers `dev` ou `main` déclenche également la CI ;
+- chaque push dans `dev` ou `main` déclenche la CI ;
+- chaque Pull Request vers `dev` ou `main` déclenche la CI ;
+- un push sur une branche de travail ne déclenche pas le workflow tant qu'aucune
+  Pull Request vers `dev` ou `main` n'est ouverte ou mise à jour ;
 - deux exécutions concurrentes sur la même branche sont évitées : la plus
   ancienne est annulée lorsqu'un nouveau commit est poussé.
 
@@ -86,13 +88,15 @@ DOCKERHUB_TOKEN      Secret GitHub disposant de la permission Repo Read & Write
 
 Le token n'est jamais ajouté à l'image ou affiché dans les logs.
 
-Le CD staging utilise également :
+Le CD utilise également :
 
 ```text
 RENDER_STAGING_DEPLOY_HOOK   Secret GitHub contenant l'URL privée du hook Render
+RENDER_PRODUCTION_DEPLOY_HOOK Secret GitHub contenant l'URL privée du hook Render
 ```
 
-Ce secret n'est appelé qu'après la publication réussie des tags du staging.
+Chaque secret n'est appelé qu'après la publication réussie des tags de son
+environnement.
 
 ## Images publiées
 
@@ -111,14 +115,14 @@ Le tag par SHA permet d'identifier précisément une version et de revenir à un
 image antérieure. Les tags `staging` et `production` indiquent la dernière image
 validée pour chaque environnement.
 
-## Déploiement du staging
+## Déploiement du staging et de la production
 
-Render staging utilise l'image `:staging`. Après sa publication, la CI appelle
-le Deploy Hook avec une requête POST. Render exécute alors l'équivalent de
-`Deploy latest reference` et télécharge la nouvelle valeur du tag `staging`.
+Render staging utilise l'image `:staging` et Render production l'image
+`:production`. Après une publication, la CI appelle le Deploy Hook concerné
+avec une requête POST. Render exécute alors l'équivalent de
+`Deploy latest reference` et télécharge la nouvelle valeur du tag.
 
-Cette étape est configurée et doit être validée lors du prochain push fusionné
-dans `dev`. Le contrôle automatique de `/health/` après le déploiement reste à
-ajouter.
+Les deux chemins ont été validés. Le contrôle automatique de `/health/` après
+le déploiement reste à ajouter.
 
 Voir [Pipeline Docker, CI et CD](PIPELINE_CICD.md) pour l'enchaînement complet.

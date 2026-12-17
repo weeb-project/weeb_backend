@@ -27,8 +27,8 @@ GitHub Actions construit le `Dockerfile`, exécute les tests puis publie l'image
 et démarre le conteneur avec son `CMD`. Les comptes et les données créés dans
 cet environnement sont des données de test.
 
-Après publication de l'image, GitHub Actions appelle le Deploy Hook Render du
-staging afin que le service récupère la dernière valeur du tag `staging`.
+Après la publication de l'image, GitHub Actions appelle le Deploy Hook Render
+du staging afin que le service récupère la dernière valeur du tag `staging`.
 
 Le health check Render utilise :
 

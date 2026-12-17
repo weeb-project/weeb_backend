@@ -161,9 +161,9 @@ La validation a confirmé :
 - une réponse HTTP 200 sur `/health/` ;
 - le fonctionnement des principaux parcours depuis le frontend staging.
 
-La production reste temporairement en runtime Python. Elle passera à Docker
-après l'ajout de la couverture et la mise en place du CD staging conditionné par
-la CI.
+La production utilise également Docker, avec l'image
+`docker.io/projetggs/weeb-backend:production`. Elle conserve son propre service
+Render, ses variables d'environnement et sa base Supabase.
 
 ## Registre Docker Hub
 
@@ -186,10 +186,11 @@ Render staging utilise maintenant l'image
 `docker.io/projetggs/weeb-backend:staging`. Il ne reconstruit donc plus le
 Dockerfile : il télécharge l'artefact produit et testé par GitHub Actions.
 
-Après la publication, GitHub Actions appelle automatiquement le Deploy Hook du
-staging. Render exécute alors `Deploy latest reference` et télécharge la nouvelle
-valeur du tag `staging`. Cette étape doit encore être validée lors du prochain
-push fusionné dans `dev`.
+Après la publication, GitHub Actions appelle automatiquement le Deploy Hook de
+l'environnement concerné. Render exécute alors `Deploy latest reference` et
+télécharge la nouvelle valeur du tag `staging` ou `production`. Les deux
+chemins de déploiement ont été validés ; le contrôle automatique de `/health/`
+après le hook reste à ajouter au workflow.
 
 Voir [Pipeline Docker, CI et CD](PIPELINE_CICD.md).
 
