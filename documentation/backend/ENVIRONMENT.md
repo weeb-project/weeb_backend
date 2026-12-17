@@ -53,6 +53,10 @@ Variables principales :
 SECRET_KEY=
 DEBUG=True
 
+# Trousseau AES-256-GCM des secrets TOTP : clés base64 de 32 octets.
+TOTP_ENCRYPTION_KEYS={"1":"REMPLACER_PAR_UNE_CLE_BASE64_DE_32_OCTETS"}
+TOTP_ENCRYPTION_ACTIVE_KEY_VERSION=1
+
 # Connexion PostgreSQL/Supabase. Ne jamais versionner les vraies valeurs.
 DB_SSLMODE=require
 DB_NAME=
@@ -96,6 +100,19 @@ SENTRY_TRACES_SAMPLE_RATE=0.0
 La CI utilise `DB_SSLMODE=disable` uniquement avec son service PostgreSQL
 temporaire, disponible sur le réseau interne du runner GitHub. La valeur par
 défaut du backend reste `require`, y compris sur Render.
+
+`TOTP_ENCRYPTION_KEYS` est un objet JSON dont chaque entrée associe une version
+à une clé AES de 32 octets encodée en base64. La version indiquée par
+`TOTP_ENCRYPTION_ACTIVE_KEY_VERSION` sert aux nouveaux secrets ; les anciennes
+entrées doivent rester disponibles tant que des lignes les référencent. Une clé
+peut être générée avec :
+
+```bash
+python -c "import base64, secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())"
+```
+
+Les vraies clés doivent être définies dans l'environnement ou un gestionnaire
+de secrets et ne doivent jamais être enregistrées dans Git ou PostgreSQL.
 
 En local, laisser `BREVO_API_KEY` vide suffit pour utiliser automatiquement le
 backend console et afficher les emails dans le terminal sans envoyer de

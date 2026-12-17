@@ -40,6 +40,7 @@ from .serializers import (
     UserRegisterSerializer,
     UserSerializer,
 )
+from .totp_crypto import decrypt_totp_secret, encrypt_totp_secret
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -124,9 +125,15 @@ def is_valid_totp_code(user, code):
     """Valide un code TOTP pour l'utilisateur donné."""
     import pyotp
 
-    if not user.totp_secret:
+    secret = decrypt_totp_secret(
+        user.totp_secret_ciphertext,
+        user.totp_secret_nonce,
+        user.totp_secret_key_version,
+        user.public_id,
+    )
+    if not secret:
         return False
-    return pyotp.TOTP(user.totp_secret).verify(code, valid_window=1)
+    return pyotp.TOTP(secret).verify(code, valid_window=1)
 
 
 def build_authenticated_response(user, message="Connexion réussie", response_status=status.HTTP_200_OK):
@@ -658,17 +665,25 @@ class TwoFactorSetupView(generics.GenericAPIView):
                 "message": "La double authentification est déjà activée"
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        user.totp_secret = pyotp.random_base32()
-        user.save(update_fields=["totp_secret"])
+        secret = pyotp.random_base32()
+        encrypted_secret = encrypt_totp_secret(secret, user.public_id)
+        user.totp_secret_ciphertext = encrypted_secret.ciphertext
+        user.totp_secret_nonce = encrypted_secret.nonce
+        user.totp_secret_key_version = encrypted_secret.key_version
+        user.save(update_fields=[
+            "totp_secret_ciphertext",
+            "totp_secret_nonce",
+            "totp_secret_key_version",
+        ])
 
-        provisioning_uri = pyotp.TOTP(user.totp_secret).provisioning_uri(
+        provisioning_uri = pyotp.TOTP(secret).provisioning_uri(
             name=user.email,
             issuer_name=TWO_FACTOR_ISSUER_NAME,
         )
 
         return Response({
             "message": "Configuration 2FA initialisée",
-            "secret": user.totp_secret,
+            "secret": secret,
             "provisioning_uri": provisioning_uri,
         }, status=status.HTTP_200_OK)
 
@@ -687,7 +702,7 @@ class TwoFactorConfirmView(generics.GenericAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        if not user.totp_secret:
+        if user.totp_secret_ciphertext is None:
             return Response({
                 "error_code": "TWO_FACTOR_SETUP_REQUIRED",
                 "message": "Vous devez d'abord initialiser la configuration 2FA"
@@ -734,9 +749,16 @@ class TwoFactorDisableView(generics.GenericAPIView):
                 "message": "Code 2FA invalide"
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        user.totp_secret = ""
+        user.totp_secret_ciphertext = None
+        user.totp_secret_nonce = None
+        user.totp_secret_key_version = None
         user.is_two_factor_enabled = False
-        user.save(update_fields=["totp_secret", "is_two_factor_enabled"])
+        user.save(update_fields=[
+            "totp_secret_ciphertext",
+            "totp_secret_nonce",
+            "totp_secret_key_version",
+            "is_two_factor_enabled",
+        ])
 
         return Response({
             "message": "Double authentification désactivée",

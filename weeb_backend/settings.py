@@ -9,6 +9,7 @@ https://docs.djangoproject.com/en/6.0/topics/settings/
 For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
+import json
 import os
 from datetime import timedelta
 from pathlib import Path
@@ -24,6 +25,18 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = config('SECRET_KEY')
+
+# Trousseau AES-256-GCM utilisé pour les secrets TOTP. Les clés sont des valeurs
+# base64 de 32 octets et les identifiants sont conservés en base pour permettre
+# une future rotation sans rendre les anciens secrets illisibles.
+TOTP_ENCRYPTION_KEYS = json.loads(
+    config('TOTP_ENCRYPTION_KEYS', default='{}')
+)
+TOTP_ENCRYPTION_ACTIVE_KEY_VERSION = config(
+    'TOTP_ENCRYPTION_ACTIVE_KEY_VERSION',
+    default=1,
+    cast=int,
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
 # Lisez la variable DEBUG. Le `default=False` s'assure qu'en production
