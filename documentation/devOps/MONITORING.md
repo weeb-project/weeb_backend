@@ -1,24 +1,32 @@
 # Monitoring et alertes
 
-Le monitoring du projet combine plusieurs outils complémentaires. Aucun outil
-ne couvre à lui seul les erreurs applicatives, les échecs de déploiement, la
-disponibilité HTTP et l'état des bases PostgreSQL.
+Le monitoring du projet Weeb combine plusieurs outils complémentaires. Aucun
+outil unique ne couvre à la fois les erreurs applicatives, les échecs de
+déploiement, la disponibilité HTTP et l'état des bases PostgreSQL.
 
-## Couverture
+## Couverture retenue
 
 | Outil | Élément surveillé | Environnements |
 | --- | --- | --- |
 | Sentry | Exceptions Django, contexte applicatif et disponibilité HTTP | Staging et production |
-| Render | Échecs de déploiement et logs d'exécution | Staging et production |
+| Render | Échecs de build et de déploiement | Staging et production |
 | Route `/health/` | Disponibilité de Django et Gunicorn | Staging et production |
-| GitHub Actions | Tests, construction des images et pipeline CI/CD | `dev` et `main` |
+| GitHub Actions | Exécution des tests et état du pipeline CI/CD | `dev` et `main` |
 | Keepalive Supabase | Connexion PostgreSQL en lecture seule | Staging et production |
 
 ## Sentry
 
 Deux projets Sentry indépendants sont utilisés afin de ne pas mélanger les
-erreurs de test avec les incidents de production. Chaque service Render possède
-sa propre configuration :
+erreurs de test avec les incidents réels :
+
+- un projet pour le backend de staging ;
+- un projet pour le backend de production.
+
+Chaque membre utilise son compte Sentry personnel pour accéder aux projets :
+aucun mot de passe de compte n'est partagé ou versionné. Les alertes du monitor
+de production sont envoyées à l'adresse commune `projet.ggs@gmail.com`.
+
+Chaque service Render possède sa propre configuration :
 
 ```env
 SENTRY_DSN=<DSN du projet correspondant>
@@ -26,12 +34,11 @@ SENTRY_ENVIRONMENT=staging
 SENTRY_TRACES_SAMPLE_RATE=0.1
 ```
 
-La production utilise `SENTRY_ENVIRONMENT=production` et peut conserver un taux
-plus faible afin de limiter le volume de transactions. Le DSN est injecté par
-Render et ne doit pas être écrit directement dans le dépôt.
+La production utilise `SENTRY_ENVIRONMENT=production` et peut conserver un
+taux plus faible, par exemple `0.05`, afin de limiter le volume de transactions
+collectées. Le DSN est configuré dans Render et n'est pas écrit dans le dépôt.
 
-L'initialisation attendue est conditionnée à la présence du DSN et désactive
-l'envoi automatique de données personnelles :
+L'initialisation Django est effectuée uniquement lorsqu'un DSN est présent :
 
 ```python
 if SENTRY_DSN:
@@ -44,21 +51,21 @@ if SENTRY_DSN:
     )
 ```
 
-La capture des erreurs a été testée sur staging et production. La route
-volontairement fautive `/sentry-debug/` est uniquement un outil de validation
-temporaire : son retrait et la suppression de toute configuration Sentry codée
-en dur doivent être fusionnés dans `dev` avant de considérer le nettoyage du
-dépôt comme terminé.
+`send_default_pii=False` limite l'envoi automatique de données personnelles.
+La capture automatique des erreurs a été validée sur les deux environnements.
+La route volontairement fautive utilisée pendant cette validation doit rester
+temporaire et être supprimée immédiatement après le test.
 
 ## Notifications Render
 
-Les notifications Render signalent un déploiement qui ne se termine pas
-correctement. Elles ne remplacent pas Sentry : un service peut démarrer tout en
-rencontrant ensuite une exception lors du traitement d'une requête.
+Les notifications de service Render sont configurées sur les échecs. Elles
+signalent un build ou un déploiement qui ne termine pas correctement, mais ne
+remplacent pas Sentry : un service peut être démarré tout en rencontrant des
+exceptions lors du traitement d'une requête.
 
 ## Contrôle de disponibilité
 
-La sonde publique est :
+La route publique suivante constitue la sonde de disponibilité :
 
 ```text
 GET /health/
@@ -70,39 +77,43 @@ Elle doit répondre avec le statut HTTP `200` et le contenu :
 {"status": "ok"}
 ```
 
-Cette route confirme que Django et Gunicorn répondent. Elle ne garantit pas que
-Supabase, Brevo ou toutes les routes métier sont disponibles.
+Cette route confirme que le processus Django/Gunicorn répond. Elle ne garantit
+pas à elle seule que Supabase ou les services externes sont disponibles.
 
-Un monitor HTTP Sentry contrôle la route de santé de production :
+### Monitor Sentry de production
+
+Un monitor HTTP Sentry contrôle directement la route de santé de production :
 
 ```text
 https://weeb-backend-production.onrender.com/health/
 ```
 
-Il attend une réponse HTTP `200` et envoie une alerte à l'adresse commune du
-projet en cas d'échec. Le staging n'est pas surveillé en permanence afin
-d'éviter les alertes liées aux tests et les requêtes inutiles.
+Il attend une réponse HTTP `200` et envoie une alerte à
+`projet.ggs@gmail.com` si le contrôle échoue. Ce monitor complète la capture
+des exceptions Django : il peut signaler une indisponibilité même lorsqu'aucune
+requête utilisateur ne produit d'événement applicatif.
 
-Le pipeline CI/CD ne vérifie pas encore automatiquement `/health/` après
-l'appel d'un Deploy Hook. Cette vérification reste une amélioration distincte du
-monitor HTTP externe.
+Sur une offre Render gratuite, une sonde périodique peut empêcher la mise en
+veille du service. Le monitor est donc limité à la production ; aucun monitor
+HTTP permanent n'est activé sur le staging. Ce choix évite les alertes de test,
+limite les requêtes inutiles et réduit la consommation de ressources.
 
 ## Réaction à un incident
 
 1. confirmer l'indisponibilité avec `/health/` ;
-2. consulter le dernier déploiement et les logs Render ;
+2. consulter l'état du dernier déploiement et les logs Render ;
 3. consulter l'exception et son environnement dans Sentry ;
-4. vérifier la CI et le SHA de l'image Docker déployée ;
+4. vérifier la CI et le SHA de l'image Docker actuellement déployée ;
 5. vérifier Supabase si l'erreur concerne PostgreSQL ;
 6. si nécessaire, redéployer un tag Docker SHA précédemment validé ;
 7. vérifier de nouveau `/health/` et les parcours critiques.
 
 ## Limites connues
 
-- le monitor HTTP ne teste pas tous les parcours métier ni toutes les
-  dépendances ;
-- `/health/` ne teste volontairement pas PostgreSQL ou Brevo ;
-- le rollback vers un tag SHA est prévu mais doit encore être testé et
-  documenté de bout en bout ;
-- le responsable du traitement des alertes et la procédure d'escalade restent
-  à formaliser.
+- le monitor Sentry vérifie une route HTTP, mais ne teste pas tous les parcours
+  métier ni toutes les dépendances ;
+- `/health/` ne teste volontairement pas toutes les dépendances ;
+- les offres gratuites limitent la rétention, la fréquence des contrôles et les
+  fonctions avancées d'alerte ;
+- le monitoring doit rester proportionné au projet afin de ne pas générer plus
+  de trafic et de consommation que nécessaire.

@@ -51,10 +51,10 @@ https://weeb-backend-production.onrender.com
 Le service est connecté uniquement à `main`. Une fonctionnalité doit être
 validée sur le staging avant d'être fusionnée de `dev` vers `main`.
 
-La production utilise l'image Docker `projetggs/weeb-backend:production`. Après
-les tests et la publication depuis `main`, GitHub Actions appelle son Deploy
-Hook. Render récupère alors la nouvelle image et exécute les migrations, la
-collecte des fichiers statiques et Gunicorn.
+La production utilise l'image Docker `projetggs/weeb-backend:production`.
+Après les tests et la publication depuis `main`, GitHub Actions appelle le
+Deploy Hook de production. Render récupère alors la nouvelle image et démarre
+les migrations, la collecte des fichiers statiques et Gunicorn.
 
 Les variables `DB_*` du service de production doivent toujours pointer vers le
 projet Supabase de production. Elles ne doivent jamais reprendre les

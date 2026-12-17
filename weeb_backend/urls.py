@@ -14,6 +14,7 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+
 from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import path, include
@@ -25,9 +26,6 @@ def health_check(request):
     """Confirme que le processus Django est prêt à recevoir des requêtes."""
     return JsonResponse({'status': 'ok'})
 
-def trigger_error(request):
-    division_by_zero = 1 / 0
-
 urlpatterns = [
     path('health/', health_check, name='health_check'),
     path('admin/', admin.site.urls),
@@ -36,5 +34,4 @@ urlpatterns = [
     path('users/', include('users.urls')),
     path('articles/', include('blog.urls')),
     path('contact/', include('contact.urls')),
-    path('sentry-debug/', trigger_error),
 ]

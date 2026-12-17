@@ -28,6 +28,7 @@ MkDocs publiée sur
 - [Docker](documentation/devOps/DOCKER.md)
 - [Intégration continue](documentation/devOps/CI.md)
 - [Pipeline Docker, CI et CD](documentation/devOps/PIPELINE_CICD.md)
+- [Monitoring et alertes](documentation/devOps/MONITORING.md)
 - [Documentation MkDocs et GitHub Pages](documentation/devOps/MKDOCS.md)
 - [Keepalive Supabase](documentation/devOps/SUPABASE_KEEPALIVE.md)
 - [Monitoring et alertes](documentation/devOps/MONITORING.md)
