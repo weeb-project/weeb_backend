@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core import signing
 from django.core.signing import BadSignature, SignatureExpired
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.encoding import force_bytes, force_str
@@ -23,6 +23,10 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle, ScopedRateThrottle
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
+from rest_framework_simplejwt.token_blacklist.models import (
+    BlacklistedToken,
+    OutstandingToken,
+)
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 from blog.models import Article
@@ -83,6 +87,12 @@ def blacklist_refresh_token(refresh_token):
         # Le logout reste idempotent : un token invalide, expiré ou déjà
         # blacklisté est quand même supprimé du navigateur.
         pass
+
+
+def revoke_all_user_refresh_tokens(user):
+    """Révoque toutes les sessions longues encore associées à l'utilisateur."""
+    for outstanding_token in OutstandingToken.objects.filter(user=user):
+        BlacklistedToken.objects.get_or_create(token=outstanding_token)
 
 
 def create_two_factor_login_token(user):
@@ -174,8 +184,10 @@ def reset_user_password(uidb64, token, password):
     user = get_password_reset_user(uidb64)
     if user is None or not PasswordResetTokenGenerator().check_token(user, token):
         return False
-    user.set_password(password)
-    user.save()
+    with transaction.atomic():
+        user.set_password(password)
+        user.save(update_fields=["password"])
+        revoke_all_user_refresh_tokens(user)
     return True
 
 
@@ -545,7 +557,10 @@ class CurrentUserView(generics.RetrieveUpdateAPIView):
         email_changed = new_email.lower() != old_email.lower()
         password_changed = bool(serializer.validated_data.get('password'))
 
-        user = serializer.save()
+        with transaction.atomic():
+            user = serializer.save()
+            if password_changed:
+                revoke_all_user_refresh_tokens(user)
 
         if email_changed:
             notify_email_change_requested(user=user, new_email=new_email)
@@ -563,7 +578,10 @@ class CurrentUserView(generics.RetrieveUpdateAPIView):
                 "pending_email": new_email,
             })
 
-        return Response(response_data, status=status.HTTP_200_OK)
+        response = Response(response_data, status=status.HTTP_200_OK)
+        if password_changed:
+            delete_refresh_token_cookie(response)
+        return response
 
 
 class EmailChangeConfirmView(generics.GenericAPIView):
@@ -1123,10 +1141,12 @@ class PasswordResetConfirmView(generics.GenericAPIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        return Response(
+        response = Response(
             {"message": "Le mot de passe a été réinitialisé avec succès."},
             status=status.HTTP_200_OK
         )
+        delete_refresh_token_cookie(response)
+        return response
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")

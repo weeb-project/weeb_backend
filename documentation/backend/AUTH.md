@@ -118,7 +118,7 @@ dans un cookie sécurisé :
 refresh_token
 HttpOnly=True
 Secure=True en production HTTPS, False en local HTTP
-SameSite=Strict
+SameSite configurable (`Strict` en local, `None` pour les frontends cross-site)
 Max-Age=7 jours
 ```
 
@@ -233,6 +233,23 @@ avec `401`, alors que la session est encore valide. Le client ne doit supprimer
 son état d'authentification et rediriger vers la connexion que si la demande de
 refresh elle-même échoue. L'exemple complet d'intercepteur Axios se trouve dans
 `FRONTEND_BACKEND.md`.
+
+## Révocation après changement de mot de passe
+
+Un changement de mot de passe depuis le profil et une réinitialisation par
+email révoquent désormais tous les refresh tokens associés à l'utilisateur.
+Le backend parcourt les entrées `OutstandingToken`, crée les entrées
+`BlacklistedToken` correspondantes et renvoie également un cookie
+`refresh_token` expiré.
+
+Cette révocation ferme les sessions longues ouvertes sur les autres appareils :
+leurs prochains appels à `/users/token/refresh/` reçoivent une réponse `401`.
+Les access tokens déjà délivrés restent valides uniquement pendant leur durée
+résiduelle, limitée à deux minutes.
+
+Le frontend n'a pas besoin de connaître la liste des sessions. Il doit appliquer
+son comportement normal lorsqu'un refresh reçoit `401` : supprimer l'état
+d'authentification local et rediriger vers la connexion.
 
 ## Logique pour les futures routes
 
