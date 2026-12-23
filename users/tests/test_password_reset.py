@@ -12,6 +12,7 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from rest_framework import status
 from rest_framework.test import APITestCase
+from rest_framework_simplejwt.tokens import RefreshToken
 from urllib.parse import parse_qs, urlsplit
 from django.core.cache import cache
 
@@ -133,6 +134,33 @@ class PasswordResetApiTests(APITestCase):
         self.assertTrue(self.user.check_password(payload["password"]))
         self.assertEqual(replay_response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(replay_response.data["error_code"], "INVALID_TOKEN")
+
+    def test_password_reset_revokes_all_refresh_tokens(self):
+        refresh_tokens = [
+            str(RefreshToken.for_user(self.user)),
+            str(RefreshToken.for_user(self.user)),
+        ]
+
+        response = self.client.post(
+            self.confirm_url,
+            self.reset_payload(),
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.cookies["refresh_token"]["max-age"], 0)
+        for refresh_token in refresh_tokens:
+            with self.subTest(refresh_token=refresh_token):
+                self.client.cookies["refresh_token"] = refresh_token
+                refresh_response = self.client.post(
+                    reverse("token_refresh"),
+                    {},
+                    format="json",
+                )
+                self.assertEqual(
+                    refresh_response.status_code,
+                    status.HTTP_401_UNAUTHORIZED,
+                )
 
     def test_password_reset_confirm_rejects_invalid_token(self):
         response = self.client.post(

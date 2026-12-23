@@ -44,6 +44,12 @@ PASSWORD_RESET_TIMEOUT = 60 * 60 * 2
 
 Les liens de reset expirent donc au bout de 2 heures.
 
+Après une réinitialisation réussie, tous les refresh tokens de l'utilisateur
+sont placés dans la blacklist SimpleJWT et le cookie `refresh_token` courant est
+supprimé. Une session ouverte sur un autre navigateur ne peut donc plus obtenir
+de nouvel access token. Un access token déjà émis expire au maximum deux minutes
+plus tard selon la configuration actuelle.
+
 Le contenu envoyé contient :
 
 - un sujet de réinitialisation
