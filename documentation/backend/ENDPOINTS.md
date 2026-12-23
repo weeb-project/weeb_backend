@@ -61,5 +61,5 @@ GET    /admin/
 GET    /health/
 ```
 
-La route de test temporaire `/sentry-debug/` n'est pas une API fonctionnelle et
-doit être supprimée avant la fusion du nettoyage Sentry dans `dev`.
+La route temporaire `/sentry-debug/` a été supprimée après la validation de
+l'intégration Sentry.
