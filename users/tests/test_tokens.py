@@ -1,6 +1,7 @@
 """Tests de rotation des refresh tokens, de déconnexion et de révocation."""
 
 from django.contrib.auth import get_user_model
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -8,16 +9,19 @@ from rest_framework_simplejwt.token_blacklist.models import (
     BlacklistedToken,
     OutstandingToken,
 )
+from rest_framework_simplejwt.tokens import RefreshToken
 
 
 User = get_user_model()
 REFRESH_COOKIE = "refresh_token"
 
 
+@override_settings(CORS_ALLOWED_ORIGINS=["https://frontend.example"])
 class RefreshAndLogoutApiTests(APITestCase):
     password = "SecurePass123!"
 
     def setUp(self):
+        self.client.defaults["HTTP_ORIGIN"] = "https://frontend.example"
         self.user = User.objects.create_user(
             email="user@example.com",
             password=self.password,
@@ -134,3 +138,62 @@ class RefreshAndLogoutApiTests(APITestCase):
                     refresh_response.status_code,
                     status.HTTP_401_UNAUTHORIZED,
                 )
+
+
+@override_settings(CORS_ALLOWED_ORIGINS=["https://frontend.example"])
+class CookieOriginTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="origin@example.com", password="SecurePass123!", is_active=True,
+        )
+
+    def test_rejected_origins_cannot_rotate_or_revoke_cookie(self):
+        invalid_origins = [
+            None, "", "null", "https://attacker.example",
+            "https://frontend.example.attacker.example",
+            "http://frontend.example", "https://frontend.example:444",
+            "https://frontend.example/path", "https://frontend.example?query=1",
+            "https://frontend.example#fragment",
+            "https://user@frontend.example", "https://frontend.example:invalid",
+            "https://frontend.example https://attacker.example",
+        ]
+        for route in ("token_refresh", "logout"):
+            for origin in invalid_origins:
+                with self.subTest(route=route, origin=origin):
+                    token = RefreshToken.for_user(self.user)
+                    self.client.cookies[REFRESH_COOKIE] = str(token)
+                    headers = {} if origin is None else {"HTTP_ORIGIN": origin}
+                    # Même un Referer valide ne remplace pas un Origin invalide.
+                    if origin is not None:
+                        headers["HTTP_REFERER"] = "https://frontend.example/profile"
+                    response = self.client.post(reverse(route), {}, **headers)
+                    self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+                    self.assertNotIn(REFRESH_COOKIE, response.cookies)
+                    self.assertFalse(
+                        BlacklistedToken.objects.filter(token__jti=token["jti"]).exists()
+                    )
+
+    def test_trusted_origin_or_referer_accepts_cookie_operations(self):
+        for route in ("token_refresh", "logout"):
+            for headers in (
+                {"HTTP_ORIGIN": "https://frontend.example"},
+                {"HTTP_ORIGIN": "https://FRONTEND.example:443"},
+                {"HTTP_REFERER": "https://frontend.example/profile?tab=security"},
+            ):
+                with self.subTest(route=route, headers=headers):
+                    self.client.cookies[REFRESH_COOKIE] = str(RefreshToken.for_user(self.user))
+                    response = self.client.post(reverse(route), {}, **headers)
+                    self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    @override_settings(CORS_ALLOWED_ORIGINS=["", "not-an-origin"])
+    def test_invalid_allowlist_does_not_authorize_missing_headers(self):
+        response = self.client.post(reverse("logout"), {})
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_options_remains_available_for_cors_preflight(self):
+        for route in ("token_refresh", "logout"):
+            response = self.client.options(
+                reverse(route), HTTP_ORIGIN="https://frontend.example",
+                HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+            )
+            self.assertEqual(response.status_code, status.HTTP_200_OK)

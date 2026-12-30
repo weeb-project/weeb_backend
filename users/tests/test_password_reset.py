@@ -135,6 +135,7 @@ class PasswordResetApiTests(APITestCase):
         self.assertEqual(replay_response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(replay_response.data["error_code"], "INVALID_TOKEN")
 
+    @override_settings(CORS_ALLOWED_ORIGINS=["http://localhost:5173"])
     def test_password_reset_revokes_all_refresh_tokens(self):
         refresh_tokens = [
             str(RefreshToken.for_user(self.user)),
@@ -156,6 +157,7 @@ class PasswordResetApiTests(APITestCase):
                     reverse("token_refresh"),
                     {},
                     format="json",
+                    HTTP_ORIGIN="http://localhost:5173",
                 )
                 self.assertEqual(
                     refresh_response.status_code,
