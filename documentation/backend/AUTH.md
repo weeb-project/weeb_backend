@@ -251,13 +251,33 @@ Le frontend n'a pas besoin de connaître la liste des sessions. Il doit applique
 son comportement normal lorsqu'un refresh reçoit `401` : supprimer l'état
 d'authentification local et rediriger vers la connexion.
 
+## Contrôle d'origine des routes utilisant le cookie
+
+`POST /users/token/refresh/` et `POST /users/logout/` utilisent la permission
+`HasTrustedCookieOrigin`. Aucun JWT d'accès n'est nécessaire, mais l'origine de
+la requête doit correspondre à une entrée de `CORS_ALLOWED_ORIGINS`.
+
+Le contrôle examine `Origin`, ou l'origine de `Referer` uniquement si `Origin`
+est absent. Si ces en-têtes sont absents, invalides ou non autorisés, la réponse
+est `403` et l'opération n'est pas exécutée. Le protocole, le domaine et le port
+sont comparés ; un sous-domaine ressemblant au domaine autorisé est refusé.
+Les requêtes `OPTIONS` restent disponibles pour les échanges CORS.
+
+Ce contrôle protège ces deux routes contre les requêtes intersites utilisant
+automatiquement le cookie. Le middleware CORS reste nécessaire pour contrôler
+la lecture des réponses par les frontends. Aucune modification du frontend ni
+nouvelle variable d'environnement n'est nécessaire pour les appels navigateur
+existants, sous réserve que leurs origines figurent dans la liste configurée.
+Les clients manuels doivent fournir un en-tête `Origin` autorisé.
+
 ## Logique pour les futures routes
 
 La règle générale est :
 
 ```text
 Privé par défaut.
-Public uniquement si la route déclare explicitement AllowAny.
+Public uniquement avec une permission explicite adaptée, comme AllowAny
+ou HasTrustedCookieOrigin pour les deux routes utilisant le cookie refresh.
 ```
 
 Les routes articles suivent déjà cette règle.
