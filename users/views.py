@@ -32,6 +32,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 from blog.models import Article
 from blog.serializers import ArticleSerializer
 from .email_service import send_transactional_email
+from .permissions import HasTrustedCookieOrigin
 from .serializers import (
     AdminUserSerializer,
     CustomTokenObtainPairSerializer,
@@ -845,7 +846,7 @@ class LogoutView(generics.GenericAPIView):
     le cookie HttpOnly refresh_token afin d'empêcher le navigateur de recréer
     une session via un endpoint de refresh après un logout frontend.
     """
-    permission_classes = [AllowAny]
+    permission_classes = [HasTrustedCookieOrigin]
 
     def post(self, request):
         """Déconnecte l'utilisateur et supprime le cookie de session."""
@@ -869,7 +870,7 @@ class CookieTokenRefreshView(generics.GenericAPIView):
     withCredentials. Cette vue remplace donc la vue SimpleJWT standard, qui attend
     normalement le refresh token dans le body JSON.
     """
-    permission_classes = [AllowAny]
+    permission_classes = [HasTrustedCookieOrigin]
     throttle_classes = [AnonRateThrottle, ScopedRateThrottle]
     throttle_scope = "token_refresh"
 
